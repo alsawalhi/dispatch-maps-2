@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Dispatch Maps 2</title>
+
+  <!-- Existing project stylesheet -->
+  <link rel="stylesheet" href="/style.css">
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  >
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #0b1118;
+      color: #e8edf2;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 28px;
+      background: #111923;
+      border-bottom: 1px solid #263241;
+    }
+
+    .top-bar h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 500;
+      letter-spacing: 1px;
+    }
+
+    .location-label {
+      color: #9ba9b8;
+      font-size: 14px;
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+      gap: 20px;
+      padding: 20px;
+      min-height: calc(100vh - 70px);
+    }
+
+    .map-section {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .overview-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+    }
+
+    .overview-card {
+      background: #111923;
+      border: 1px solid #263241;
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .overview-card h3 {
+      margin: 0 0 8px 0;
+      color: #9ba9b8;
+      font-size: 13px;
+      font-weight: normal;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .overview-card .value {
+      font-size: 25px;
+      font-weight: 600;
+    }
+
+    .map-container {
+      flex: 1;
+      min-height: 600px;
+      background: #111923;
+      border: 1px solid #263241;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      min-height: 600px;
+    }
+
+    .operations-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .panel {
+      background: #111923;
+      border: 1px solid #263241;
+      border-radius: 8px;
+      padding: 18px;
+    }
+
+    .panel h2 {
+      margin-top: 0;
+      margin-bottom: 15px;
+      font-size: 17px;
+      font-weight: 500;
+    }
+
+    .unit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .unit-card {
+      padding: 13px;
+      border: 1px solid #2b3949;
+      border-radius: 6px;
+      background: #0d151e;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .unit-card:hover {
+      border-color: #63778d;
+      transform: translateX(2px);
+    }
+
+    .unit-name {
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .unit-info {
+      color: #9ba9b8;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid #202c38;
+      font-size: 14px;
+    }
+
+    .status-row:last-child {
+      border-bottom: none;
+    }
+
+    .status-value {
+      font-weight: 600;
+    }
+
+    .online {
+      color: #79c68d;
+    }
+
+    .offline {
+      color: #d66b6b;
+    }
+
+    .coverage-text {
+      color: #9ba9b8;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 900px) {
+      .dashboard {
+        grid-template-columns: 1fr;
+      }
+
+      .overview-row {
+        grid-template-columns: 1fr;
+      }
+
+      #map,
+      .map-container {
+        min-height: 450px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- =====================================================
+       TOP NAVIGATION
+       ===================================================== -->
+
+  <header class="top-bar">
+
+    <h1>Dispatch Maps 2</h1>
+
+    <div class="location-label">
+      Dallas Operations Center
+    </div>
+
+  </header>
+
+
+  <!-- =====================================================
+       MAIN DASHBOARD
+       ===================================================== -->
+
+  <main class="dashboard">
+
+
+    <!-- ===================================================
+         LEFT SIDE - MAP AND OPERATIONAL OVERVIEW
+         =================================================== -->
+
+    <section class="map-section">
+
+
+      <!-- Operational statistics -->
+
+      <div class="overview-row">
+
+        <div class="overview-card">
+          <h3>Total Units</h3>
+          <div class="value" id="totalUnits">0</div>
+        </div>
+
+
+        <div class="overview-card">
+          <h3>Active Units</h3>
+          <div class="value" id="activeUnits">0</div>
+        </div>
+
+
+        <div class="overview-card">
+          <h3>Map Service</h3>
+          <div class="value" id="mapStatus">Checking...</div>
+        </div>
+
+      </div>
+
+
+      <!-- Main Dallas map -->
+
+      <div class="map-container">
+        <div id="map"></div>
+      </div>
+
+    </section>
+
+
+
+    <!-- ===================================================
+         RIGHT SIDE - OPERATIONS PANEL
+         =================================================== -->
+
+    <aside class="operations-panel">
+
+
+      <!-- Unit List -->
+
+      <section class="panel">
+
+        <h2>Active Units</h2>
+
+        <div id="unitList" class="unit-list">
+
+          Loading units...
+
+        </div>
+
+      </section>
+
+
+
+      <!-- System Health -->
+
+      <section class="panel">
+
+        <h2>System Health</h2>
+
+        <div class="status-row">
+
+          <span>API</span>
+
+          <span
+            id="apiStatus"
+            class="status-value"
+          >
+            Checking...
+          </span>
+
+        </div>
+
+
+        <div class="status-row">
+
+          <span>Database</span>
+
+          <span
+            id="databaseStatus"
+            class="status-value"
+          >
+            Checking...
+          </span>
+
+        </div>
+
+
+        <div class="status-row">
+
+          <span>Map Service</span>
+
+          <span
+            id="mapServiceStatus"
+            class="status-value"
+          >
+            Checking...
+          </span>
+
+        </div>
+
+      </section>
+
+
+
+      <!-- Dallas Coverage -->
+
+      <section class="panel">
+
+        <h2>Dallas Coverage</h2>
+
+        <div class="coverage-text">
+
+          Dispatch Maps is currently configured around the
+          Dallas–Fort Worth metropolitan area.
+
+          <br><br>
+
+          Unit locations are plotted from the Dispatch Maps API
+          and refreshed automatically.
+
+        </div>
+
+      </section>
+
+
+    </aside>
+
+  </main>
+
+
+
+  <!-- Leaflet JavaScript -->
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+  </script>
+
+
+  <script>
+
+    // =====================================================
+    // CREATE DALLAS MAP
+    // =====================================================
+
+    const map = L.map("map").setView(
+      [32.7767, -96.7970],
+      10
+    );
+
+
+    // =====================================================
+    // OPENSTREETMAP TILE LAYER
+    // =====================================================
+
+    L.tileLayer(
+      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {
+        maxZoom: 19,
+        attribution:
+          '&copy; OpenStreetMap contributors'
+      }
+    ).addTo(map);
+
+
+
+    // =====================================================
+    // STORE UNIT MARKERS
+    // =====================================================
+
+    const unitMarkers = {};
+
+
+
+    // =====================================================
+    // LOAD UNITS FROM EXPRESS API
+    // =====================================================
+
+    async function loadUnits() {
+
+      try {
+
+        const response = await fetch("/api/units");
+
+        const units = await response.json();
+
+
+        // Update dashboard statistics
+
+        document.getElementById("totalUnits").textContent =
+          units.length;
+
+
+        const activeUnits = units.filter(unit => {
+
+          const status =
+            String(unit.status || "").toLowerCase();
+
+          return (
+            status === "active" ||
+            status === "available" ||
+            status === "online"
+          );
+
+        });
+
+
+        document.getElementById("activeUnits").textContent =
+          activeUnits.length;
+
+
+        // Clear unit list
+
+        const unitList =
+          document.getElementById("unitList");
+
+        unitList.innerHTML = "";
+
+
+
+        // Loop through units
+
+        units.forEach(unit => {
+
+
+          // -----------------------------------------------
+          // Read latitude and longitude
+          // -----------------------------------------------
+
+          const latitude =
+            unit.location?.latitude;
+
+          const longitude =
+            unit.location?.longitude;
+
+
+
+          // -----------------------------------------------
+          // Create unit card
+          // -----------------------------------------------
+
+          const unitCard =
+            document.createElement("div");
+
+          unitCard.className = "unit-card";
+
+
+          unitCard.innerHTML = `
+
+            <div class="unit-name">
+              ${unit.name || `Unit ${unit.id}`}
+            </div>
+
+            <div class="unit-info">
+
+              Status:
+              ${unit.status || "Unknown"}
+
+              <br>
+
+              Latitude:
+              ${latitude ?? "Unavailable"}
+
+              <br>
+
+              Longitude:
+              ${longitude ?? "Unavailable"}
+
+            </div>
+
+          `;
+
+
+
+          // -----------------------------------------------
+          // Clicking a unit centers the map on the unit
+          // -----------------------------------------------
+
+          unitCard.addEventListener(
+            "click",
+            () => {
+
+              if (
+                latitude !== undefined &&
+                longitude !== undefined
+              ) {
+
+                map.setView(
+                  [latitude, longitude],
+                  15
+                );
+
+
+                if (unitMarkers[unit.id]) {
+
+                  unitMarkers[unit.id]
+                    .openPopup();
+
+                }
+
+              }
+
+            }
+          );
+
+
+          unitList.appendChild(unitCard);
+
+
+
+          // -----------------------------------------------
+          // Add or update Leaflet marker
+          // -----------------------------------------------
+
+          if (
+            latitude !== undefined &&
+            longitude !== undefined
+          ) {
+
+            if (unitMarkers[unit.id]) {
+
+              unitMarkers[unit.id]
+                .setLatLng([
+                  latitude,
+                  longitude
+                ]);
+
+            } else {
+
+              const marker = L.marker([
+                latitude,
+                longitude
+              ])
+              .addTo(map)
+              .bindPopup(`
+                <strong>
+                  ${unit.name || `Unit ${unit.id}`}
+                </strong>
+                <br>
+                Status:
+                ${unit.status || "Unknown"}
+              `);
+
+
+              unitMarkers[unit.id] = marker;
+
+            }
+
+          }
+
+        });
+
+
+      } catch (error) {
+
+        console.error(
+          "Unable to load unit data:",
+          error
+        );
+
+        document.getElementById(
+          "unitList"
+        ).innerHTML =
+          "Unable to load units.";
+
+      }
+
+    }
+
+
+
+    // =====================================================
+    // LOAD SYSTEM STATUS
+    // =====================================================
+
+    async function loadSystemStatus() {
+
+      try {
+
+        const response =
+          await fetch("/api/status");
+
+        const status =
+          await response.json();
+
+
+        updateStatusElement(
+          "apiStatus",
+          status.api
+        );
+
+
+        updateStatusElement(
+          "databaseStatus",
+          status.database
+        );
+
+
+        updateStatusElement(
+          "mapServiceStatus",
+          status.mapService
+        );
+
+
+        document.getElementById(
+          "mapStatus"
+        ).textContent =
+          status.mapService || "Unknown";
+
+
+      } catch (error) {
+
+        console.error(
+          "Unable to load system status:",
+          error
+        );
+
+      }
+
+    }
+
+
+
+    // =====================================================
+    // STATUS DISPLAY HELPER
+    // =====================================================
+
+    function updateStatusElement(
+      elementId,
+      value
+    ) {
+
+      const element =
+        document.getElementById(elementId);
+
+
+      element.textContent =
+        value || "Unknown";
+
+
+      const normalizedValue =
+        String(value || "").toLowerCase();
+
+
+      if (
+        normalizedValue.includes("online") ||
+        normalizedValue.includes("ready")
+      ) {
+
+        element.classList.add("online");
+        element.classList.remove("offline");
+
+      } else {
+
+        element.classList.add("offline");
+        element.classList.remove("online");
+
+      }
+
+    }
+
+
+
+    // =====================================================
+    // INITIAL PAGE LOAD
+    // =====================================================
+
+    loadUnits();
+
+    loadSystemStatus();
+
+
+
+    // =====================================================
+    // REFRESH UNIT POSITIONS EVERY 5 SECONDS
+    // =====================================================
+
+    setInterval(
+      loadUnits,
+      5000
+    );
+
+
+
+    // =====================================================
+    // REFRESH STATUS EVERY 10 SECONDS
+    // =====================================================
+
+    setInterval(
+      loadSystemStatus,
+      10000
+    );
+
+  </script>
+
+</body>
+
+</html>
